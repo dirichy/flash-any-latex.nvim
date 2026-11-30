@@ -1,0 +1,41 @@
+name: Source tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        neovim: [v0.11.0, stable]
+    env:
+      FLASH_ANY_ROOT: ${{ github.workspace }}/.dev/flash-any.nvim
+      FLASH_NVIM_PATH: ${{ github.workspace }}/.dev/flash.nvim
+      NVIM_LOG_FILE: ${{ runner.temp }}/latex-nvim.log
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: dirichy/flash-any.nvim
+          ref: main
+          path: .dev/flash-any.nvim
+      - uses: actions/checkout@v4
+        with:
+          repository: folke/flash.nvim
+          ref: 5f0f270fdc7c5b0c21d903ee85b9cb06f2ac636a
+          path: .dev/flash.nvim
+      - uses: rhysd/action-setup-vim@v1
+        with:
+          neovim: true
+          version: ${{ matrix.neovim }}
+      - name: Build native core
+        run: nvim --clean -l "$FLASH_ANY_ROOT/lua/flash-any/compiler.lua"
+      - name: Test mappings, matching and isolated setup
+        run: nvim --clean -l tests/run.lua

@@ -1,0 +1,85 @@
+# Maintenance / 维护
+
+The factory is `lua/flash-any/sources/latex.lua`; the complete command-name table is
+`lua/flash-any/tables/latex.tsv`. Each row is one symbol, a real Tab and one ASCII
+command name without a backslash. Multiple aliases repeat the symbol. The factory
+uses the core table loader and adds the backslash variant during build. Nothing
+loads symbol data on a compiled-cache hit. No custom runtime matcher is needed.
+工厂和完整码表分别在上述文件；每行是符号、真实 Tab、不含反斜杠的 ASCII 命令名。
+别名重复写行。复用核心 loader，在构建时添加反斜杠编码，缓存命中不读取码表。
+
+Bump the factory's version whenever mappings or build rules change. Update both
+README counts/examples and THIRD_PARTY.md as needed. Restart Neovim after factory
+changes; `require("flash-any").rebuild()` reloads edited TSV data. Do not create an
+independent cache or duplicate mapping lists. Tests deliberately enforce unique
+command meanings and traditional epsilon/phi variants.
+修改映射或构建规则时递增工厂 version，同步两份 README 和来源说明。
+修改工厂后重启；只改 TSV 可调用 rebuild。不要另建缓存或复制映射表。
+
+## Local verification / 本地验证
+
+Set these paths to existing checkouts, from the source checkout root:
+从 source 根目录执行，路径改为已有 checkout：
+
+```sh
+export FLASH_ANY_ROOT=/path/to/flash-any.nvim
+export FLASH_NVIM_PATH=/path/to/flash.nvim
+export FLASH_ANY_SOURCE_ROOT="$PWD"
+NVIM_LOG_FILE=/tmp/flash-any-latex.log nvim --clean -l tests/run.lua
+NVIM_LOG_FILE=/tmp/flash-any-latex.log nvim --clean -u minimal.lua sample.txt
+```
+
+Press s, type alpha, select a label on α; repeat with Gamma and the mixed query
+alpha + beta to infty. The tests exercise every command in both input forms using
+the C matcher, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
+literal input and real setup/background builds/cache reuse in fresh processes.
+按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部命令的两种输入、
+错误与不完整输入、大小写、字素边界、混输、全新进程中的真实 setup 与后台构建和缓存。
+
+Formatting and diagnostics / 格式与诊断：
+
+```sh
+stylua --check lua tests minimal.lua demo.lua
+lua-language-server --check=. --configpath=/path/to/luarc.json --checklevel=Hint
+```
+
+For LuaLS, add the actual Neovim runtime Lua and FLASH_ANY_ROOT/lua to workspace.library
+in your local configuration; do not disable diagnostics. Use --configpath to point at that local configuration.
+LuaLS 的 workspace.library 应包含真实 Neovim runtime/lua 和核心 lua；不要禁用诊断。
+用 --configpath 指向本地配置。
+
+## Demo / 演示
+
+`demo.lua` uses named `latex`, not a recording-only dictionary. From the core root:
+演示复用具名 latex。在核心仓库根目录执行：
+
+```sh
+FLASH_ANY_SOURCE_PATH=/path/to/source-parent nvim --clean -l demos/prepare-table.lua /path/to/flash-any-latex.nvim/demo.lua
+FLASH_ANY_SOURCE_PATH=/path/to/source-parent sh demos/record.sh table /path/to/flash-any-latex.nvim/demo.lua
+```
+
+The source directory must be named flash-any-latex.nvim. Install the recorder tools
+and fonts documented in the core recording guide first. Outputs live in the core's
+demos/output. Check table-verification.json (verified, every cursor and unchanged
+fixture), table-media.json and actual frames. The current core tape generator doubles backslashes in queries, so demo.lua uses
+bare names; both input forms are covered by source tests. The workflow follows core main;
+rerun a new source workflow after core updates. CI tests gate demo recording/publication.
+目录名应为 flash-any-latex.nvim，先按核心说明安装录制依赖和字体。输出在核心 demos/output，
+检查实际光标、样例未修改、验证报告、媒体信息和关键帧。当前核心 tape 生成器会把查询反斜杠写成两个，演示因此使用不带反斜杠的命令；自动测试覆盖两种输入。
+CI 测试通过后才录制和发布演示。
+
+Before the first remote demo release, README workflow links are intentional. After
+publication replace that paragraph in both READMEs with:
+首次发布前 README 使用工作流链接；发布后同步替换两份 README 的演示段落：
+
+```markdown
+![LaTeX math symbols](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.gif)
+
+[MP4](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.mp4) · [Verification report](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table-verification.json)
+```
+
+Remove the unpublished-installation notice only after creating the remote repository.
+Verify all three release URLs and run the README's public installation configuration
+from a fresh checkout. Local tests and recordings do not establish remote publication.
+远端仓库存在后移除未发布提示；核对三个附件地址，并用全新 checkout 验证公开安装配置。
+本地验证通过不等于已完成远端发布。

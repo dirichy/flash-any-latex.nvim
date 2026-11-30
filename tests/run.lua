@@ -1,0 +1,125 @@
+-- Run from any cwd with FLASH_ANY_ROOT pointing at the core checkout.
+local core = assert(vim.env.FLASH_ANY_ROOT, "set FLASH_ANY_ROOT to the core checkout")
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
+vim.opt.runtimepath:prepend(core)
+vim.opt.runtimepath:append(root)
+local source = require("flash-any.source")
+assert(vim.tbl_contains(source.available(), "latex"), "named source discovery")
+local resolved = source.resolve({ "latex" })[2]
+assert(resolved.mode == "full_code")
+local commands, symbols, rows = {}, {}, {}
+for _, line in ipairs(vim.fn.readfile(root .. "/lua/flash-any/tables/latex.tsv")) do
+	local text, code = line:match("^([^\t]+)\t([A-Za-z]+)$")
+	assert(text and code, "invalid row: " .. line)
+	assert(require("flash-any.grapheme").len(text) == 1, "expected one grapheme: " .. text)
+	assert(not rows[line], "duplicate row: " .. line)
+	assert(not commands[code] or commands[code] == text, "ambiguous command: " .. code)
+	commands[code], symbols[text], rows[line] = text, true, true
+end
+assert(vim.tbl_count(symbols) >= 200, "unexpected coverage loss")
+-- Independent expectations guard the visually similar variants and command aliases.
+local expected = {
+	alpha = "α",
+	gamma = "γ",
+	Gamma = "Γ",
+	epsilon = "ϵ",
+	varepsilon = "ε",
+	phi = "ϕ",
+	varphi = "φ",
+	theta = "θ",
+	vartheta = "ϑ",
+	sigma = "σ",
+	varsigma = "ς",
+	times = "×",
+	sum = "∑",
+	int = "∫",
+	partial = "∂",
+	infty = "∞",
+	forall = "∀",
+	emptyset = "∅",
+	varnothing = "∅",
+	le = "≤",
+	leq = "≤",
+	ne = "≠",
+	neq = "≠",
+	to = "→",
+	rightarrow = "→",
+	Rightarrow = "⇒",
+	iff = "⟺",
+	implies = "⟹",
+	impliedby = "⟸",
+	bullet = "•",
+	triangle = "▵",
+	mapsto = "↦",
+	["in"] = "∈",
+	subseteq = "⊆",
+	cap = "∩",
+	cup = "∪",
+	lfloor = "⌊",
+	rceil = "⌉",
+}
+for code, text in pairs(expected) do
+	assert(commands[code] == text, code .. " mapping")
+end
+local temporary = vim.fn.tempname()
+vim.fn.mkdir(temporary, "p")
+local binary = temporary .. "/latex.bin"
+require("flash-any.build").binary({ sources = { "latex" }, output = binary })
+local book = require("flash-any.native").load(binary)
+for code, text in pairs(commands) do
+	for _, spelling in ipairs({ code, "\\" .. code }) do
+		-- A trailing literal forces the entire command to finish at the symbol.
+		assert(#book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, spelling .. "!", nil) == 1, spelling)
+	end
+	assert(vim.tbl_contains(resolved.data[text], code))
+	assert(vim.tbl_contains(resolved.data[text], "\\" .. code))
+end
+for _, insensitive in ipairs({ false, true }) do
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "gamma!", nil, nil, insensitive) == 0)
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "γ!" }, "Gamma!", nil, nil, insensitive) == 0)
+end
+for _, query in ipairs({ "alpha + beta to infty!", "\\alpha + \\beta \\to \\infty!", "α + beta → infty!" }) do
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, query, nil) == 1, query)
+end
+for _, query in ipairs({ "alph!", "\\alph!", "ALPHA!", "\\\\alpha!", "unknown!", "alpha{}!" }) do
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α!" }, query, nil) == 0, query)
+end
+assert(#book:new_state():scan(0, 0, 1, 1, 2, { "α", "β" }, "alphabeta", nil) == 0, "must not cross lines")
+assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ά!" }, "alpha!", nil) == 0, "no partial grapheme")
+-- Configured matcher overrides are owned by the core.
+assert(source.resolve({ { name = "latex", matcher = "prefix" } })[2].mode == "prefix")
+-- Exercise real setup, the async worker, cache reuse and matching in fresh processes.
+local smoke = temporary .. "/smoke.lua"
+vim.fn.writefile({
+	'dofile(assert(vim.env.FLASH_ANY_SOURCE_ROOT) .. "/minimal.lua")',
+	'local native = require("flash-any.native")',
+	"local book, failure",
+	'local ready = native.load(nil, { "latex" }, function(value, err) book, failure = value, err end)',
+	"book = ready or book",
+	'assert(vim.wait(10000, function() return book ~= nil or failure ~= nil end), "async setup timed out")',
+	"assert(not failure, failure)",
+	'assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, "alpha + beta to infty!", nil) == 1)',
+	'assert(vim.fn.maparg("s", "n") ~= "")',
+}, smoke)
+for _ = 1, 2 do
+	local result = vim.system({ vim.v.progpath, "--clean", "-l", smoke }, {
+		cwd = temporary,
+		env = {
+			FLASH_ANY_ROOT = core,
+			FLASH_ANY_SOURCE_ROOT = root,
+			FLASH_NVIM_PATH = vim.env.FLASH_NVIM_PATH or core .. "/.dev/flash.nvim",
+			XDG_CACHE_HOME = temporary .. "/cache",
+			XDG_STATE_HOME = temporary .. "/state",
+			NVIM_LOG_FILE = temporary .. "/nvim.log",
+		},
+		text = true,
+	}):wait()
+	assert(result.code == 0, (result.stdout or "") .. (result.stderr or ""))
+end
+vim.fn.delete(temporary, "rf")
+print(
+	("latex: %d symbols / %d commands; native matching and fresh setup passed"):format(
+		vim.tbl_count(symbols),
+		vim.tbl_count(commands)
+	)
+)
