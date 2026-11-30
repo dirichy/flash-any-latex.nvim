@@ -1,5 +1,5 @@
 return {
-	version = 6,
+	version = 7,
 	build = function(opts)
 		local backslash = opts and opts.backslash
 		if backslash == nil then

@@ -58,7 +58,7 @@ Press `s`, type a query, then choose a label. Keep the keyboard in English.
 | ½ | `1/2`, `frac{1}{2}` or `frac12` |
 | α + β → ∞ | `alpha + beta to infty` |
 
-660 symbols and 682 canonical command spellings cover Greek letters and variants, arithmetic,
+657 symbols and 677 canonical command spellings cover Greek letters and variants, arithmetic,
 relations, sets, logic, arrows, large operators, calculus, delimiters and common
 letterlike symbols. See the [complete command table](lua/flash-any/tables/latex.tsv).
 Aliases include `le`/`leq`, `ne`/`neq`, `to`/`rightarrow`, and `emptyset`/`varnothing`.
@@ -110,7 +110,9 @@ Case options apply to command names and arguments; with `ignorecase smartcase`,
 `mathbb{R}` selects ℝ, while lowercase `mathbb{r}` can match both cases.
 
 These are explicit text mappings, without TeX rendering or arbitrary formula
-expansion. Multi-grapheme expressions such as `sqrt{x}` or `frac{a}{b}` are not
+expansion. ASCII symbols such as `]`, `\`, `|`, `{` and `}` are matched literally;
+redundant commands such as `vert` or `lbrace` are not included.
+Multi-grapheme expressions such as `sqrt{x}` or `frac{a}{b}` are not
 entries; match their constituent characters. √ uses `surd`. Letter styles follow
 Unicode mathematical alphabet characters, including BMP gap fillers such as ℝ and
 ℎ. Actual glyphs depend on your font; this source does not check TeX package support.

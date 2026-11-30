@@ -55,7 +55,7 @@ vim.keymap.set({ "n", "x", "o" }, "s", function() require("flash-any").jump() en
 | ½ | `1/2`、`frac{1}{2}` 或 `frac12` |
 | α + β → ∞ | `alpha + beta to infty` |
 
-收录 660 个字素符号、682 条原始命令编码，覆盖希腊字母及变体、四则运算、关系、集合、逻辑、箭头、
+收录 657 个字素符号、677 条原始命令编码，覆盖希腊字母及变体、四则运算、关系、集合、逻辑、箭头、
 大型运算符、微积分、定界符和常见字母形符号，见[完整码表](lua/flash-any/tables/latex.tsv)。
 包含 `le`/`leq`、`ne`/`neq`、`to`/`rightarrow`、`emptyset`/`varnothing` 等别名。
 
@@ -100,7 +100,9 @@ vim.opt.smartcase = true
 不接受 `frac1{2}` 等混合形式。大小写选项也作用于参数；开启 `ignorecase smartcase` 后，
 `mathbb{R}` 精确匹配 ℝ，小写 `mathbb{r}` 则可匹配大小写两种形式。
 
-本 source 使用明确的文本映射，不执行 TeX 排版或通用公式展开。`sqrt{x}`、`frac{a}{b}`
+本 source 使用明确的文本映射，不执行 TeX 排版或通用公式展开。
+`]`、`\`、`|`、`{`、`}` 等 ASCII 符号直接按原字符匹配，不收录 `vert`、`lbrace` 等冗余命令。
+`sqrt{x}`、`frac{a}{b}`
 等多字素表达式不作为词条，按各自字符组合匹配；√ 使用 `surd`。字体命令对应 Unicode
 数学字母，包含 ℝ、ℎ 等位于基本多文种平面的补位字符。字形由字体决定，不检查 TeX 包支持情况。
 

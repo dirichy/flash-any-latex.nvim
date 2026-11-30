@@ -12,6 +12,7 @@ local shorthands = {}
 for _, line in ipairs(vim.fn.readfile(root .. "/lua/flash-any/tables/latex.tsv")) do
 	local text, code = line:match("^([^\t]+)\t([^\t]+)$")
 	assert(text and code, "invalid row: " .. line)
+	assert(text:find("[\128-\255]"), "ASCII symbols should use literal matching: " .. text)
 	local command, arguments = code:match("^([A-Za-z]+)(.*)$")
 	assert(command and arguments:gsub("{[A-Za-z0-9]+}", "") == "", "invalid command: " .. code)
 	assert(require("flash-any.grapheme").len(text) == 1, "expected one grapheme: " .. text)
@@ -90,6 +91,12 @@ vim.fn.mkdir(temporary, "p")
 local binary = temporary .. "/latex.bin"
 require("flash-any.build").binary({ sources = { "latex" }, output = binary })
 local book = require("flash-any.native").load(binary)
+for _, text in ipairs({ "]", "\\", "|", "{", "}" }) do
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, text .. "!", nil) == 1, text)
+end
+for _, code in ipairs({ "lbrace", "rbrace", "lvert", "rvert", "vert" }) do
+	assert(commands[code] == nil, "redundant ASCII alias: " .. code)
+end
 for code, text in pairs(commands) do
 	-- A trailing literal forces the entire command to finish at the symbol.
 	assert(#book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, code .. "!", nil) == 1, code)
