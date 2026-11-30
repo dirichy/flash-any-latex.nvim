@@ -6,7 +6,7 @@ vim.opt.runtimepath:append(root)
 local source = require("flash-any.source")
 assert(vim.tbl_contains(source.available(), "latex"), "named source discovery")
 local resolved = source.resolve({ "latex" })[2]
-assert(resolved.mode == "full_code")
+assert(resolved.mode == "letter")
 local commands, symbols, rows = {}, {}, {}
 for _, line in ipairs(vim.fn.readfile(root .. "/lua/flash-any/tables/latex.tsv")) do
 	local text, code = line:match("^([^\t]+)\t([A-Za-z]+)$")
@@ -75,8 +75,12 @@ for code, text in pairs(commands) do
 	assert(vim.tbl_contains(resolved.data[text], "\\" .. code))
 end
 for _, insensitive in ipairs({ false, true }) do
-	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "gamma!", nil, nil, insensitive) == 0)
-	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "γ!" }, "Gamma!", nil, nil, insensitive) == 0)
+	assert(
+		#book:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "gamma!", nil, nil, insensitive) == (insensitive and 1 or 0)
+	)
+	assert(
+		#book:new_state():scan(0, 0, 1, 1, 1, { "γ!" }, "Gamma!", nil, nil, insensitive) == (insensitive and 1 or 0)
+	)
 end
 for _, query in ipairs({ "alpha + beta to infty!", "\\alpha + \\beta \\to \\infty!", "α + beta → infty!" }) do
 	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, query, nil) == 1, query)
@@ -85,7 +89,39 @@ for _, query in ipairs({ "alph!", "\\alph!", "ALPHA!", "\\\\alpha!", "unknown!",
 	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α!" }, query, nil) == 0, query)
 end
 assert(#book:new_state():scan(0, 0, 1, 1, 2, { "α", "β" }, "alphabeta", nil) == 0, "must not cross lines")
-assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ά!" }, "alpha!", nil) == 0, "no partial grapheme")
+assert(
+	#book:new_state():scan(0, 0, 1, 1, 1, { "ά!" }, "alpha!", nil) == 1,
+	"letter matching consumes the full accented grapheme"
+)
+-- Exercise the actual Neovim option path; changes must affect the next scan.
+local native = require("flash-any.native")
+local old_ignorecase, old_smartcase = vim.o.ignorecase, vim.o.smartcase
+local query = "gamma!"
+local state = {
+	pattern = function()
+		return query
+	end,
+}
+for _, case in ipairs({
+	{ false, false, "Γ!", "gamma!", 0 },
+	{ true, false, "Γ!", "gamma!", 1 },
+	{ true, true, "Γ!", "gamma!", 1 },
+	{ true, true, "γ!", "Gamma!", 0 },
+	{ true, false, "γ!", "Gamma!", 1 },
+	{ true, false, "⇒!", "rightarrow!", 1 },
+	{ true, true, "⇒!", "rightarrow!", 1 },
+	{ true, true, "→!", "Rightarrow!", 0 },
+	{ true, true, "⇒!", "Rightarrow!", 1 },
+	{ false, false, "⇒!", "rightarrow!", 0 },
+	{ true, true, "Γ!", "\\gamma!", 1 },
+	{ true, true, "γ!", "\\Gamma!", 0 },
+}) do
+	vim.o.ignorecase, vim.o.smartcase = case[1], case[2]
+	query = case[4]
+	vim.api.nvim_buf_set_lines(0, 0, -1, false, { case[3] })
+	assert(#native.get(0, state, { from = { 1, 0 }, to = { 1, 64 } }, book) == case[5], query)
+end
+vim.o.ignorecase, vim.o.smartcase = old_ignorecase, old_smartcase
 -- Configured matcher overrides are owned by the core.
 assert(source.resolve({ { name = "latex", matcher = "prefix" } })[2].mode == "prefix")
 -- Exercise real setup, the async worker, cache reuse and matching in fresh processes.

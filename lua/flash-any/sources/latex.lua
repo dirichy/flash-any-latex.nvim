@@ -1,5 +1,5 @@
 return {
-	version = 1,
+	version = 2,
 	build = function()
 		return {
 			data = require("flash-any.table").load("latex", {
@@ -13,7 +13,7 @@ return {
 					return result
 				end,
 			}),
-			matcher = "full_code",
+			matcher = "letter",
 		}
 	end,
 }

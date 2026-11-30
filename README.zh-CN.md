@@ -5,6 +5,10 @@
 用熟悉的 LaTeX 命令名，在 [flash-any.nvim](https://github.com/dirichy/flash-any.nvim)
 中搜索 Unicode 数学符号。输入 `alpha` 或 `\alpha` 匹配 α，同一次查询可混用命令和原文。
 
+![LaTeX math symbols](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.gif)
+
+[MP4](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.mp4) · [Verification report](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table-verification.json)
+
 ## 安装
 
 需要 Neovim 0.11+、flash.nvim、flash-any.nvim，以及核心所需的 C 编译器。
@@ -27,6 +31,8 @@
   },
 }
 ```
+
+`build` 用于安装和更新时提前编译，可省略；setup 仍会按需自动编译。
 
 source 必须在核心 setup 前加载。其他管理器将这三个插件加入 runtimepath 后调用：
 
@@ -52,9 +58,25 @@ vim.keymap.set({ "n", "x", "o" }, "s", function() require("flash-any").jump() en
 大型运算符、微积分、定界符和常见字母形符号，见[完整码表](lua/flash-any/tables/latex.tsv)。
 包含 `le`/`leq`、`ne`/`neq`、`to`/`rightarrow`、`emptyset`/`varnothing` 等别名。
 
-默认 `full_code`：接着匹配后面的符号或原文前，需输入完整命令；最后一个命令尚未输完时，
-仍可用前缀预览候选。命令严格区分大小写，不受 `ignorecase`、`smartcase` 影响：
-`gamma` 匹配 γ，`Gamma` 匹配 Γ。ASCII 原文仍遵循核心的大小写设置。
+默认 `letter`：接着匹配后面的符号或原文前，需输入完整命令；最后一个命令尚未输完时，
+仍可用前缀预览候选。所有命令名都遵循 Neovim 的 `ignorecase`、`smartcase`，箭头也一样：
+
+| 选项 | 查询 | 匹配 |
+| --- | --- | --- |
+| `noignorecase` | `gamma` / `Gamma` | 分别匹配 γ / Γ |
+| `ignorecase` | `gamma` | γ 和 Γ |
+| `ignorecase` | `rightarrow` | → 和 ⇒ |
+| `ignorecase smartcase` | `Rightarrow` | 仅 ⇒ |
+
+推荐同时开启两个选项：小写输入宽松匹配，含大写的命令精确匹配。
+
+```lua
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+```
+
+选项修改在下次搜索生效，无需重建。大写判断作用于整条查询：`gamma Rightarrow` 全程区分大小写。
+带反斜杠的命令遵循同一规则。这些选项控制 ASCII 命令名比较，不自动折叠直接输入的希腊原文。
 
 采用传统 LaTeX 变体：`epsilon` → ϵ、`varepsilon` → ε、`phi` → ϕ、`varphi` → φ。
 实际字形由字体决定；`emptyset` 和 `varnothing` 都匹配 ∅，Unicode 不区分这两种字体造型。
@@ -62,24 +84,23 @@ vim.keymap.set({ "n", "x", "o" }, "s", function() require("flash-any").jump() en
 本 source 使用明确的符号映射，不解析 TeX：不支持 `\frac{a}{b}`、`\sqrt{x}`、重音、
 任意 `\mathbb{R}`、间距和公式排版命令；√ 使用 `surd`。暂不收录数学花体等风格化字母
 或码表外符号，仍可直接输入 Unicode 原文。匹配不跨行，不做 Unicode 归一化，
-带组合重音的完整字素不会按无重音的基本符号匹配。
+组合重音随整个字素一起消耗，例如 `alpha` 也匹配 `ά`。
+
+## 配置
 
 没有 source 专有选项。可使用核心选项，例如 `{ name = "latex", matcher = "prefix" }`
-允许缩写，但会增加歧义。核心还支持 `full_code`（默认）、`initial`、`letter`；
-`letter` 遵循大小写设置，可能混淆大小写希腊命令名。
+允许缩写，但会增加歧义。默认是 `letter`；`full_code` 严格区分命令大小写，`initial` 接受首字母或完整命令，
+`prefix` 接受任意非空前缀。后两种模式也严格区分命令大小写。
 详见[核心 source 参考](https://github.com/dirichy/flash-any.nvim/blob/main/docs/sources.md)。
 可用 `sources = { "latin", "latex" }` 与其他 source 混用。
 
 `search()` 和可选的 `char = true` 共用码表；字符模式只读一个输入键，例如 `fa`
 包含命令以 a 开头的符号。输入完整命令请用 `jump()` 或 `search()`。
 
-## 演示与开发
+## 更多
 
-![LaTeX math symbols](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.gif)
-
-[MP4](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.mp4) · [Verification report](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table-verification.json)
-
-本地配置、测试和录制命令见[维护说明](docs/maintenance.md)。
+- [flash-any 配置说明](https://github.com/dirichy/flash-any.nvim/blob/main/README.zh-CN.md)
+- [更新码表与录制演示](docs/maintenance.md)
 
 ## 许可
 
