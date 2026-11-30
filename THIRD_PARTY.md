@@ -44,9 +44,10 @@ imply TeX macro expansion, package availability or font selection.
 
 The TSV stores complete canonical commands without a leading backslash. The
 build-time converter can omit all argument braces together and/or add a leading
-backslash, according to the documented presets. Other aliases are explicit rows.
+backslash, according to the documented presets. It also adds font arguments and
+slash-separated fractions as shorthand unless `shorthand = false`. Other aliases are explicit rows.
 TSV 保存不带前导反斜杠、参数花括号完整的命令。构建时 converter 按预设统一省略全部参数
-花括号和／或添加前导反斜杠，其余别名在码表中显式列出。
+花括号和／或添加前导反斜杠，默认增加字体参数和斜杠分数简码（`shorthand = false` 可关闭），其余别名在码表中显式列出。
 
 The demo workflow is adapted from flash-any.nvim's MIT-licensed source template;
 the package retains the same copyright notice in LICENSE.

@@ -51,8 +51,8 @@ vim.keymap.set({ "n", "x", "o" }, "s", function() require("flash-any").jump() en
 | γ / Γ | `gamma` / `Gamma` |
 | ≤ / ≠ / ∅ | `leq` / `neq` / `emptyset` |
 | ∑ / ∫ / ∞ | `sum` / `int` / `infty` |
-| ℝ / ℒ / 𝐱 | `mathbb{R}` / `mathcal{L}` / `mathbf{x}` |
-| ½ | `frac{1}{2}` 或 `frac12` |
+| ℝ / ℒ / 𝐱 | `R` / `L` / `x`，或 `mathbb{R}` / `mathcal{L}` / `mathbf{x}` |
+| ½ | `1/2`、`frac{1}{2}` 或 `frac12` |
 | α + β → ∞ | `alpha + beta to infty` |
 
 收录 660 个字素符号、682 条原始命令编码，覆盖希腊字母及变体、四则运算、关系、集合、逻辑、箭头、
@@ -90,6 +90,12 @@ vim.opt.smartcase = true
 | `mathcal`、`mathfrak`、`mathit` | `A–Z`、`a–z` |
 | `frac` | Unicode 的 19 个预组分数，例如 `frac{1}{2}` → ½ |
 
+默认开启简码：`1/2` 匹配 ½，`1/10` 匹配 ⅒。
+字母和数字可以直接匹配对应的字体字符，例如 `R` 匹配 ℝ、𝐑、𝖱 等已收录的字体，
+`0` 匹配 𝟘、𝟎、𝟢、𝟶。需要指定字体时，仍可使用完整字体命令。
+简码同样遵循 `ignorecase`／`smartcase` 设置。分数只支持码表中已有的预组字符，
+不做约分，例如 `2/4` 不匹配 ½，也不接受 `/` 两侧带空格。
+
 默认可以保留或统一省略全部花括号：`mathbb{R}` / `mathbbR`、`frac{1}{2}` / `frac12`。
 不接受 `frac1{2}` 等混合形式。大小写选项也作用于参数；开启 `ignorecase smartcase` 后，
 `mathbb{R}` 精确匹配 ℝ，小写 `mathbb{r}` 则可匹配大小写两种形式。
@@ -102,6 +108,16 @@ vim.opt.smartcase = true
 整个字素一起消耗，例如 `alpha` 也匹配 `ά`。
 
 ## 配置
+
+`shorthand` 为布尔选项，默认 `true`。设为 `false` 可同时关闭分数简码和字体字母／数字的直接匹配：
+
+```lua
+require("flash-any").setup({
+  sources = { { name = "latex", shorthand = false } },
+})
+```
+
+简码直接输入 `R`、`1/2` 等；`backslash` 和 `braces` 仅控制命令形式，不影响简码。
 
 `backslash` 为字符串选项，默认 `"none"`：
 
@@ -125,7 +141,7 @@ require("flash-any").setup({
 
 `braces` 为字符串选项，默认 `"optional"`：
 
-| 值 | 可用于匹配分数的输入 |
+| 值 | 可用于匹配分数的命令输入 |
 | --- | --- |
 | `"optional"`（默认） | `frac{1}{2}` 和 `frac12` |
 | `"required"` | 仅 `frac{1}{2}` |
@@ -155,7 +171,7 @@ require("flash-any").setup({
 
 常见的反斜杠偏好直接用上述预设。需要其他转换规则时，可使用文件 converter。
 下面是添加反斜杠、保留花括号的最小例子，效果等同于
-`backslash = "required", braces = "required"`；可按需修改。在 Neovim 配置目录
+`backslash = "required", braces = "required", shorthand = false`；可按需修改。在 Neovim 配置目录
 （`vim.fn.stdpath("config")`）保存为 `latex-converter.lua`：
 
 ```lua

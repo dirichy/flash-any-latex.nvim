@@ -54,8 +54,8 @@ Press `s`, type a query, then choose a label. Keep the keyboard in English.
 | γ / Γ | `gamma` / `Gamma` |
 | ≤ / ≠ / ∅ | `leq` / `neq` / `emptyset` |
 | ∑ / ∫ / ∞ | `sum` / `int` / `infty` |
-| ℝ / ℒ / 𝐱 | `mathbb{R}` / `mathcal{L}` / `mathbf{x}` |
-| ½ | `frac{1}{2}` or `frac12` |
+| ℝ / ℒ / 𝐱 | `R` / `L` / `x`, or `mathbb{R}` / `mathcal{L}` / `mathbf{x}` |
+| ½ | `1/2`, `frac{1}{2}` or `frac12` |
 | α + β → ∞ | `alpha + beta to infty` |
 
 660 symbols and 682 canonical command spellings cover Greek letters and variants, arithmetic,
@@ -97,6 +97,13 @@ Fixed-argument commands map to one complete grapheme. The table includes:
 | `mathcal`, `mathfrak`, `mathit` | `A–Z`, `a–z` |
 | `frac` | The 19 Unicode precomposed fractions, e.g. `frac{1}{2}` → ½ |
 
+Shorthand is enabled by default: `1/2` matches ½ and `1/10` matches ⅒.
+Letters and digits match their styled counterparts directly: `R` matches ℝ, 𝐑,
+𝖱 and the other supported styles, while `0` matches 𝟘, 𝟎, 𝟢 and 𝟶.
+Use a font command to select a particular style. Shorthand follows the same
+`ignorecase` / `smartcase` rules. Fractions must be listed precomposed characters;
+`2/4` does not match ½ and spaces around `/` are not accepted.
+
 By default you can keep or omit **all** braces: `mathbb{R}` / `mathbbR`,
 `frac{1}{2}` / `frac12`. Mixed forms such as `frac1{2}` are not accepted.
 Case options apply to command names and arguments; with `ignorecase smartcase`,
@@ -113,6 +120,18 @@ not cross lines or normalize Unicode; combining marks are consumed with the whol
 grapheme, so `alpha` also matches `ά`.
 
 ## Configuration
+
+`shorthand` is a boolean option, defaulting to `true`. Set it to `false` to
+disable both fraction shorthand and direct matching of styled letters/digits:
+
+```lua
+require("flash-any").setup({
+  sources = { { name = "latex", shorthand = false } },
+})
+```
+
+Shorthand uses bare inputs such as `R` and `1/2`; `backslash` and `braces`
+control command forms only and do not affect shorthand.
 
 `backslash` is a string option, defaulting to `"none"`:
 
@@ -137,7 +156,7 @@ core matcher overrides; no source-specific combination restrictions apply.
 
 `braces` is a string option, defaulting to `"optional"`:
 
-| Value | Accepted fraction input |
+| Value | Accepted fraction command input |
 | --- | --- |
 | `"optional"` (default) | `frac{1}{2}` and `frac12` |
 | `"required"` | `frac{1}{2}` only |
@@ -171,7 +190,7 @@ one input key, so `fa` includes commands beginning with a. Use `jump()` or
 
 The presets cover ordinary backslash preferences. For custom transformations, use
 a file converter. This minimal example adds a backslash and keeps braces, equivalent
-to `backslash = "required", braces = "required"`; adapt it for your own rules. Save it as `latex-converter.lua` in your Neovim
+to `backslash = "required", braces = "required", shorthand = false`; adapt it for your own rules. Save it as `latex-converter.lua` in your Neovim
 configuration directory (`vim.fn.stdpath("config")`):
 
 ```lua

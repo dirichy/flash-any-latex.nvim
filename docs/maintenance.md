@@ -3,12 +3,13 @@
 The factory is `lua/flash-any/sources/latex.lua`; the complete command-name table is
 `lua/flash-any/tables/latex.tsv`. Each row is one complete grapheme, a real Tab and one ASCII
 command without a leading backslash; fixed arguments retain their braces. Multiple aliases repeat the symbol. The factory
-declares the codetable by default. The backslash presets reuse one build-time
-conversion with the core loader. Optional braces produce the canonical and fully
+loads the table through one build-time conversion with the core loader for all
+presets. Shorthand adds bare font arguments and slash-separated fractions by
+default; `shorthand = false` disables these aliases. Optional braces produce the canonical and fully
 brace-free form only, never partial combinations. Nothing
 loads symbol data on a compiled-cache hit. No custom runtime matcher is needed.
 工厂和完整码表分别在上述文件；每行是完整字素、真实 Tab、不含前导反斜杠的 ASCII 命令，固定参数保留花括号。
-别名重复写行。工厂声明 codetable 并复用核心 loader，默认不生成额外编码；括号和反斜杠预设共用一处构建时转换，只有完整括号与全部省略两种形式，缓存命中不读取码表。
+别名重复写行。工厂复用核心 loader，所有预设共用一处构建时转换；默认增加字体参数和斜杠分数简码，`shorthand = false` 可关闭。括号只有完整保留与全部省略两种形式，缓存命中不读取码表。
 
 Bump the factory's version whenever mappings or build rules change. Update both
 README counts/examples and THIRD_PARTY.md as needed. Restart Neovim after factory
@@ -51,9 +52,9 @@ NVIM_LOG_FILE=/tmp/flash-any-latex.log nvim --clean -u minimal.lua sample.txt
 
 Press s, type alpha, select a label on α; repeat with Gamma and the mixed query
 alpha + beta to infty. The tests exercise every bare command using the C matcher, reject implicit
-backslash aliases by default, exercise all six brace/backslash combinations, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
+backslash aliases by default, exercise all six brace/backslash combinations with shorthand enabled and disabled, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
 literal input and real setup/background builds/cache reuse in fresh processes.
-按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、默认拒绝隐式反斜杠别名、六种括号／反斜杠组合、README 转换器示例、
+按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、默认拒绝隐式反斜杠别名、六种括号／反斜杠组合与简码开关、README 转换器示例、
 错误与不完整输入、大小写、字素边界、混输、全新进程中的真实 setup 与后台构建和缓存。
 
 Formatting and diagnostics / 格式与诊断：

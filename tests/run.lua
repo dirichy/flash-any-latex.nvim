@@ -8,6 +8,7 @@ assert(vim.tbl_contains(source.available(), "latex"), "named source discovery")
 local resolved = source.resolve({ "latex" })[2]
 assert(resolved.mode == "letter")
 local commands, symbols, rows = {}, {}, {}
+local shorthands = {}
 for _, line in ipairs(vim.fn.readfile(root .. "/lua/flash-any/tables/latex.tsv")) do
 	local text, code = line:match("^([^\t]+)\t([^\t]+)$")
 	assert(text and code, "invalid row: " .. line)
@@ -17,6 +18,11 @@ for _, line in ipairs(vim.fn.readfile(root .. "/lua/flash-any/tables/latex.tsv")
 	assert(not rows[line], "duplicate row: " .. line)
 	assert(not commands[code] or commands[code] == text, "ambiguous command: " .. code)
 	commands[code], symbols[text], rows[line] = text, true, true
+	local letter = code:match("^math%a+{([A-Za-z0-9])}$")
+	local numerator, denominator = code:match("^frac{(%d+)}{(%d+)}$")
+	if letter or numerator then
+		shorthands[text] = letter or numerator .. "/" .. denominator
+	end
 end
 assert(vim.tbl_count(symbols) >= 200, "unexpected coverage loss")
 -- Independent expectations guard the visually similar variants and command aliases.
@@ -103,6 +109,25 @@ for _, braces in ipairs({ "optional", "required" }) do
 			output = path,
 		})
 		local preset_book = require("flash-any.native").load(path)
+		local strict_path = temporary .. "/" .. braces .. "-" .. preset .. "-no-shorthand.bin"
+		require("flash-any.build").binary({
+			sources = { { name = "latex", backslash = preset, braces = braces, shorthand = false } },
+			output = strict_path,
+		})
+		local strict_book = require("flash-any.native").load(strict_path)
+		for text, shorthand in pairs(shorthands) do
+			assert(
+				#strict_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, shorthand .. "!", nil) == 0,
+				"disabled shorthand: " .. shorthand
+			)
+			assert(
+				#preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, shorthand .. "!", nil) == 1,
+				braces .. "/" .. preset .. ": shorthand " .. shorthand
+			)
+			for _, invalid in ipairs({ "\\" .. shorthand, "{" .. shorthand .. "}" }) do
+				assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, invalid .. "!", nil) == 0, invalid)
+			end
+		end
 		for code, text in pairs(commands) do
 			local compact = code:gsub("[{}]", "")
 			for _, case in ipairs({
@@ -113,6 +138,8 @@ for _, braces in ipairs({ "optional", "required" }) do
 			}) do
 				local found = #preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, case[1] .. "!", nil)
 				assert(found == (case[2] and 1 or 0), braces .. "/" .. preset .. ": " .. case[1])
+				local strict_found = #strict_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, case[1] .. "!", nil)
+				assert(strict_found == found, "shorthand switch changed command: " .. case[1])
 			end
 		end
 		for _, invalid in ipairs({ "frac1{2}", "frac{1}2", "frac{1}{2", "frac1}2" }) do
@@ -128,6 +155,12 @@ for _, braces in ipairs({ "optional", "required" }) do
 			)
 		end
 	end
+end
+for _, invalid in ipairs({ "", "true", "false", 0, 1, {} }) do
+	assert(not pcall(source.resolve, { { name = "latex", shorthand = invalid } }), "invalid shorthand option")
+end
+for text, shorthand in pairs(shorthands) do
+	assert(vim.tbl_contains(resolved.data[text], shorthand), "configured instances must not change default shorthand")
 end
 for _, invalid in ipairs({ false, true, "", "none", 1, {} }) do
 	assert(not pcall(source.resolve, { { name = "latex", braces = invalid } }), "invalid braces option")
@@ -180,6 +213,13 @@ for _, case in ipairs({
 	{ true, true, "ℝ!", "mathbb{r}!", 1 },
 	{ true, true, "𝕣!", "mathbb{R}!", 0 },
 	{ true, true, "ℝ!", "mathbbR!", 1 },
+	{ false, false, "ℝ!", "R!", 1 },
+	{ false, false, "ℝ!", "r!", 0 },
+	{ true, false, "ℝ!", "r!", 1 },
+	{ true, true, "ℝ!", "r!", 1 },
+	{ true, true, "𝕣!", "R!", 0 },
+	{ true, false, "𝕣!", "R!", 1 },
+	{ false, false, "𝟘!", "0!", 1 },
 }) do
 	vim.o.ignorecase, vim.o.smartcase = case[1], case[2]
 	query = case[4]
@@ -242,11 +282,17 @@ for _, name in ipairs({ "README.md", "README.zh-CN.md" }) do
 	assert(#optional:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "alpha!", nil) == 1)
 	assert(#optional:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "\\alpha!", nil) == 1)
 end
-for _, pattern in ipairs({ "mathbb{R} + frac{1}{2}!", "mathbbR + frac12!", "ℝ + frac12!" }) do
+for _, pattern in ipairs({ "mathbb{R} + frac{1}{2}!", "mathbbR + frac12!", "ℝ + frac12!", "R + 1/2!" }) do
 	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ + ½!" }, pattern, nil) == 1, pattern)
 end
 -- Letter matching consumes combining suffixes together with the encoded symbol.
 assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ́!" }, "mathbbR!", nil) == 1)
+assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ́!" }, "R!", nil) == 1)
+assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ𝐑𝖱R!" }, "RRRR!", nil) == 1)
+assert(#book:new_state():scan(0, 0, 1, 1, 1, { "⅒!" }, "1/10!", nil) == 1)
+for _, invalid in ipairs({ "12", "1/20", "2/4", "01/2", "1 / 2" }) do
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "½!" }, invalid .. "!", nil) == 0, invalid)
+end
 -- Configured matcher overrides are owned by the core.
 assert(source.resolve({ { name = "latex", matcher = "prefix" } })[2].mode == "prefix")
 -- Exercise real setup, the async worker, cache reuse and matching in fresh processes.
@@ -260,6 +306,7 @@ vim.fn.writefile({
 	'assert(vim.wait(10000, function() return book ~= nil or failure ~= nil end), "async setup timed out")',
 	"assert(not failure, failure)",
 	'assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, "alpha + beta to infty!", nil) == 1)',
+	'assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ + ½!" }, "R + 1/2!", nil) == 1)',
 	'assert(vim.fn.maparg("s", "n") ~= "")',
 }, smoke)
 for _ = 1, 2 do
