@@ -67,12 +67,14 @@ local binary = temporary .. "/latex.bin"
 require("flash-any.build").binary({ sources = { "latex" }, output = binary })
 local book = require("flash-any.native").load(binary)
 for code, text in pairs(commands) do
-	for _, spelling in ipairs({ code, "\\" .. code }) do
-		-- A trailing literal forces the entire command to finish at the symbol.
-		assert(#book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, spelling .. "!", nil) == 1, spelling)
-	end
+	-- A trailing literal forces the entire command to finish at the symbol.
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, code .. "!", nil) == 1, code)
+	assert(
+		#book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, "\\" .. code .. "!", nil) == 0,
+		"implicit backslash: " .. code
+	)
 	assert(vim.tbl_contains(resolved.data[text], code))
-	assert(vim.tbl_contains(resolved.data[text], "\\" .. code))
+	assert(not vim.tbl_contains(resolved.data[text], "\\" .. code))
 end
 for _, insensitive in ipairs({ false, true }) do
 	assert(
@@ -82,10 +84,10 @@ for _, insensitive in ipairs({ false, true }) do
 		#book:new_state():scan(0, 0, 1, 1, 1, { "γ!" }, "Gamma!", nil, nil, insensitive) == (insensitive and 1 or 0)
 	)
 end
-for _, query in ipairs({ "alpha + beta to infty!", "\\alpha + \\beta \\to \\infty!", "α + beta → infty!" }) do
+for _, query in ipairs({ "alpha + beta to infty!", "α + beta → infty!" }) do
 	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, query, nil) == 1, query)
 end
-for _, query in ipairs({ "alph!", "\\alph!", "ALPHA!", "\\\\alpha!", "unknown!", "alpha{}!" }) do
+for _, query in ipairs({ "alph!", "\\alpha!", "\\alph!", "ALPHA!", "\\\\alpha!", "unknown!", "alpha{}!" }) do
 	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "α!" }, query, nil) == 0, query)
 end
 assert(#book:new_state():scan(0, 0, 1, 1, 2, { "α", "β" }, "alphabeta", nil) == 0, "must not cross lines")
@@ -113,7 +115,7 @@ for _, case in ipairs({
 	{ true, true, "→!", "Rightarrow!", 0 },
 	{ true, true, "⇒!", "Rightarrow!", 1 },
 	{ false, false, "⇒!", "rightarrow!", 0 },
-	{ true, true, "Γ!", "\\gamma!", 1 },
+	{ true, true, "Γ!", "\\gamma!", 0 },
 	{ true, true, "γ!", "\\Gamma!", 0 },
 }) do
 	vim.o.ignorecase, vim.o.smartcase = case[1], case[2]
@@ -122,6 +124,48 @@ for _, case in ipairs({
 	assert(#native.get(0, state, { from = { 1, 0 }, to = { 1, 64 } }, book) == case[5], query)
 end
 vim.o.ignorecase, vim.o.smartcase = old_ignorecase, old_smartcase
+-- Run the exact converter and setup blocks from both READMEs.
+for _, name in ipairs({ "README.md", "README.zh-CN.md" }) do
+	local document = table.concat(vim.fn.readfile(root .. "/" .. name), "\n")
+	local conversion = assert(document:match("```lua\n(%-%- latex%-converter%.lua.-)\n```"))
+	local configuration
+	for block in document:gmatch("```lua\n(.-)\n```") do
+		if block:find('converter = vim.fn.stdpath("config")', 1, true) then
+			configuration = block
+		end
+	end
+	local converter_path = temporary .. "/latex-converter.lua"
+	vim.fn.writefile(vim.split(conversion, "\n", { plain = true }), converter_path)
+	local captured
+	local capture_vim = setmetatable(
+		{ fn = setmetatable({
+			stdpath = function()
+				return temporary
+			end,
+		}, { __index = vim.fn }) },
+		{ __index = vim }
+	)
+	local chunk = assert(loadstring(assert(configuration)))
+	setfenv(chunk, {
+		vim = capture_vim,
+		assert = assert,
+		require = function(module)
+			assert(module == "flash-any")
+			return {
+				setup = function(opts)
+					captured = opts
+				end,
+			}
+		end,
+	})
+	chunk()
+	local output = temporary .. "/custom.bin"
+	require("flash-any.build").binary({ sources = assert(captured).sources, output = output })
+	local custom = native.load(output)
+	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "α + Γ!" }, "\\alpha + \\Gamma!", nil) == 1)
+	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "\\gamma!", nil, nil, true) == 1)
+	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "alpha!", nil) == 0)
+end
 -- Configured matcher overrides are owned by the core.
 assert(source.resolve({ { name = "latex", matcher = "prefix" } })[2].mode == "prefix")
 -- Exercise real setup, the async worker, cache reuse and matching in fresh processes.

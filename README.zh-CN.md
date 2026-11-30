@@ -3,7 +3,7 @@
 [English](README.md)
 
 用熟悉的 LaTeX 命令名，在 [flash-any.nvim](https://github.com/dirichy/flash-any.nvim)
-中搜索 Unicode 数学符号。输入 `alpha` 或 `\alpha` 匹配 α，同一次查询可混用命令和原文。
+中搜索 Unicode 数学符号。输入 `alpha` 匹配 α，同一次查询可混用命令和原文。
 
 ![LaTeX math symbols](https://github.com/dirichy/flash-any-latex.nvim/releases/download/demos/table.gif)
 
@@ -47,12 +47,11 @@ vim.keymap.set({ "n", "x", "o" }, "s", function() require("flash-any").jump() en
 
 | 缓冲区文字 | 查询 |
 | --- | --- |
-| α | `alpha` 或 `\alpha` |
+| α | `alpha` |
 | γ / Γ | `gamma` / `Gamma` |
 | ≤ / ≠ / ∅ | `leq` / `neq` / `emptyset` |
 | ∑ / ∫ / ∞ | `sum` / `int` / `infty` |
 | α + β → ∞ | `alpha + beta to infty` |
-| α + β → ∞ | `\alpha + \beta \to \infty` |
 
 收录 239 个符号、259 个命令名，覆盖希腊字母及变体、四则运算、关系、集合、逻辑、箭头、
 大型运算符、微积分、定界符和常见字母形符号，见[完整码表](lua/flash-any/tables/latex.tsv)。
@@ -76,7 +75,7 @@ vim.opt.smartcase = true
 ```
 
 选项修改在下次搜索生效，无需重建。大写判断作用于整条查询：`gamma Rightarrow` 全程区分大小写。
-带反斜杠的命令遵循同一规则。这些选项控制 ASCII 命令名比较，不自动折叠直接输入的希腊原文。
+这些选项控制 ASCII 命令名比较，不自动折叠直接输入的希腊原文。
 
 采用传统 LaTeX 变体：`epsilon` → ϵ、`varepsilon` → ε、`phi` → ϕ、`varphi` → φ。
 实际字形由字体决定；`emptyset` 和 `varnothing` 都匹配 ∅，Unicode 不区分这两种字体造型。
@@ -96,6 +95,38 @@ vim.opt.smartcase = true
 
 `search()` 和可选的 `char = true` 共用码表；字符模式只读一个输入键，例如 `fa`
 包含命令以 a 开头的符号。输入完整命令请用 `jump()` 或 `search()`。
+
+### 可选的反斜杠输入
+
+默认只接受不带反斜杠的命令名。若习惯输入 `\alpha`，可在 Neovim 配置目录
+（`vim.fn.stdpath("config")`）保存下面的 `latex-converter.lua`：
+
+```lua
+-- latex-converter.lua
+return function(codes)
+  for i, code in ipairs(codes) do
+    codes[i] = "\\" .. code
+  end
+  return codes
+end
+```
+
+先加载本插件，再将原 setup 配置改为下面的文件 source，替代 `"latex"`；只调用一次 setup：
+
+```lua
+require("flash-any").setup({
+  sources = {
+    {
+      file = assert(vim.api.nvim_get_runtime_file("lua/flash-any/tables/latex.tsv", false)[1]),
+      matcher = "letter",
+      converter = vim.fn.stdpath("config") .. "/latex-converter.lua",
+    },
+  },
+})
+```
+
+此配置接受 `\alpha`、`\Gamma`，仍遵循 `ignorecase`／`smartcase`。
+转换器会将原本不带反斜杠的命令替换为带反斜杠的形式。
 
 ## 更多
 

@@ -28,8 +28,8 @@ Conventions / 约定：
   names are identical to TeX commands / 不按 Unicode 字符名称猜测 TeX 变体。
 - Unicode glyph equivalents, without interpreting TeX layout, font style, macro
   expansion, package availability or mathematical meaning / 只匹配字符，不解释排版与宏。
-- Backslash spellings are derived at build time by the source factory. No command
-  aliases are inferred / 反斜杠形式由构建时生成，命令别名在 TSV 中显式列出。
+- Command names omit the backslash; every accepted spelling is explicit in the TSV.
+  No aliases are synthesized / 命令名不带反斜杠，所有编码在 TSV 中显式列出，不生成别名。
 
 The demo workflow is adapted from flash-any.nvim's MIT-licensed source template;
 the package retains the same copyright notice in LICENSE.

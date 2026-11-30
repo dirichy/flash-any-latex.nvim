@@ -3,10 +3,10 @@
 The factory is `lua/flash-any/sources/latex.lua`; the complete command-name table is
 `lua/flash-any/tables/latex.tsv`. Each row is one symbol, a real Tab and one ASCII
 command name without a backslash. Multiple aliases repeat the symbol. The factory
-uses the core table loader and adds the backslash variant during build. Nothing
+declares the codetable and uses the core loader without generating aliases. Nothing
 loads symbol data on a compiled-cache hit. No custom runtime matcher is needed.
 工厂和完整码表分别在上述文件；每行是符号、真实 Tab、不含反斜杠的 ASCII 命令名。
-别名重复写行。复用核心 loader，在构建时添加反斜杠编码，缓存命中不读取码表。
+别名重复写行。工厂声明 codetable 并复用核心 loader，不生成额外编码；缓存命中不读取码表。
 
 Bump the factory's version whenever mappings or build rules change. Update both
 README counts/examples and THIRD_PARTY.md as needed. Restart Neovim after factory
@@ -30,10 +30,10 @@ NVIM_LOG_FILE=/tmp/flash-any-latex.log nvim --clean -u minimal.lua sample.txt
 ```
 
 Press s, type alpha, select a label on α; repeat with Gamma and the mixed query
-alpha + beta to infty. The tests exercise every command in both input forms using
-the C matcher, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
+alpha + beta to infty. The tests exercise every bare command using the C matcher, reject implicit
+backslash aliases, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
 literal input and real setup/background builds/cache reuse in fresh processes.
-按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部命令的两种输入、
+按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、拒绝隐式反斜杠别名、README 转换器示例、
 错误与不完整输入、大小写、字素边界、混输、全新进程中的真实 setup 与后台构建和缓存。
 
 Formatting and diagnostics / 格式与诊断：
@@ -61,11 +61,11 @@ FLASH_ANY_SOURCE_PATH=/path/to/source-parent sh demos/record.sh table /path/to/f
 The source directory must be named flash-any-latex.nvim. Install the recorder tools
 and fonts documented in the core recording guide first. Outputs live in the core's
 demos/output. Check table-verification.json (verified, every cursor and unchanged
-fixture), table-media.json and actual frames. The current core tape generator doubles backslashes in queries, so demo.lua uses
-bare names; both input forms are covered by source tests. The workflow follows core main;
+fixture), table-media.json and actual frames. The demo uses the default bare
+command names. The workflow follows core main;
 rerun a new source workflow after core updates. CI tests gate demo recording/publication.
 目录名应为 flash-any-latex.nvim，先按核心说明安装录制依赖和字体。输出在核心 demos/output，
-检查实际光标、样例未修改、验证报告、媒体信息和关键帧。当前核心 tape 生成器会把查询反斜杠写成两个，演示因此使用不带反斜杠的命令；自动测试覆盖两种输入。
+检查实际光标、样例未修改、验证报告、媒体信息和关键帧。演示使用默认的无反斜杠命令名。
 CI 测试通过后才录制和发布演示。
 
 Before the first remote demo release, README workflow links are intentional. After
