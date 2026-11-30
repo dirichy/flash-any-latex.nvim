@@ -96,7 +96,28 @@ accented grapheme is consumed as a whole: `alpha` also matches `ά`.
 
 ## Configuration
 
-There are no source-specific options. Core options remain available, for example
+`backslash` is a string option, defaulting to `"none"`:
+
+| Value | Accepted symbol input |
+| --- | --- |
+| `"none"` (default) | `alpha` |
+| `"required"` | `\alpha` |
+| `"optional"` | `alpha` and `\alpha` |
+
+For example, accept both input forms with a named source:
+
+```lua
+require("flash-any").setup({
+  sources = { { name = "latex", backslash = "optional" } },
+})
+```
+
+Use `backslash = "required"` for backslash-only commands, or `"none"` for bare names.
+The presets share the same TSV and apply only during dictionary building. All
+presets follow the same `ignorecase` / `smartcase` rules. They also combine with
+core matcher overrides; no source-specific combination restrictions apply.
+
+Core options remain available, for example
 `{ name = "latex", matcher = "prefix" }` allows command abbreviations, with more
 ambiguous matches. The default is `letter`; `full_code` gives strictly case-sensitive command names,
 `initial` allows the first letter or full command, and `prefix` accepts any nonempty
@@ -108,11 +129,12 @@ To combine sources, use e.g. `sources = { "latin", "latex" }`.
 one input key, so `fa` includes commands beginning with a. Use `jump()` or
 `search()` for full command names.
 
-### Optional backslash input
+### Custom converter
 
-The built-in source accepts command names without a backslash. To use `\alpha`
-instead, save this converter as `latex-converter.lua` in your Neovim configuration
-directory (`vim.fn.stdpath("config")`):
+The presets cover ordinary backslash preferences. For custom transformations, use
+a file converter. This minimal example adds a backslash, equivalent to `"required"`;
+adapt it for your own rules. Save it as `latex-converter.lua` in your Neovim
+configuration directory (`vim.fn.stdpath("config")`):
 
 ```lua
 -- latex-converter.lua

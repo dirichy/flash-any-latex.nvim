@@ -87,7 +87,27 @@ vim.opt.smartcase = true
 
 ## 配置
 
-没有 source 专有选项。可使用核心选项，例如 `{ name = "latex", matcher = "prefix" }`
+`backslash` 为字符串选项，默认 `"none"`：
+
+| 值 | 可用于匹配符号的输入 |
+| --- | --- |
+| `"none"`（默认） | `alpha` |
+| `"required"` | `\alpha` |
+| `"optional"` | `alpha` 和 `\alpha` |
+
+例如，通过具名 source 同时接受两种输入：
+
+```lua
+require("flash-any").setup({
+  sources = { { name = "latex", backslash = "optional" } },
+})
+```
+
+只想输入带反斜杠的命令时用 `backslash = "required"`，只用裸命令名时用 `"none"`。
+三种预设共用同一 TSV，只在构建时转换，均遵循相同的 `ignorecase`／`smartcase` 规则。
+可与核心 matcher 覆盖组合，没有 source 专有的组合限制。
+
+可使用核心选项，例如 `{ name = "latex", matcher = "prefix" }`
 允许缩写，但会增加歧义。默认是 `letter`；`full_code` 严格区分命令大小写，`initial` 接受首字母或完整命令，
 `prefix` 接受任意非空前缀。后两种模式也严格区分命令大小写。
 详见[核心 source 参考](https://github.com/dirichy/flash-any.nvim/blob/main/docs/sources.md)。
@@ -96,10 +116,11 @@ vim.opt.smartcase = true
 `search()` 和可选的 `char = true` 共用码表；字符模式只读一个输入键，例如 `fa`
 包含命令以 a 开头的符号。输入完整命令请用 `jump()` 或 `search()`。
 
-### 可选的反斜杠输入
+### 自定义 converter
 
-默认只接受不带反斜杠的命令名。若习惯输入 `\alpha`，可在 Neovim 配置目录
-（`vim.fn.stdpath("config")`）保存下面的 `latex-converter.lua`：
+常见的反斜杠偏好直接用上述预设。需要其他转换规则时，可使用文件 converter。
+下面是添加反斜杠的最小例子，效果等同于 `"required"`；可按需修改。在 Neovim 配置目录
+（`vim.fn.stdpath("config")`）保存为 `latex-converter.lua`：
 
 ```lua
 -- latex-converter.lua

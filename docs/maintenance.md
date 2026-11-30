@@ -3,10 +3,11 @@
 The factory is `lua/flash-any/sources/latex.lua`; the complete command-name table is
 `lua/flash-any/tables/latex.tsv`. Each row is one symbol, a real Tab and one ASCII
 command name without a backslash. Multiple aliases repeat the symbol. The factory
-declares the codetable and uses the core loader without generating aliases. Nothing
+declares the codetable by default. The backslash presets reuse one build-time
+conversion with the core loader. Nothing
 loads symbol data on a compiled-cache hit. No custom runtime matcher is needed.
 工厂和完整码表分别在上述文件；每行是符号、真实 Tab、不含反斜杠的 ASCII 命令名。
-别名重复写行。工厂声明 codetable 并复用核心 loader，不生成额外编码；缓存命中不读取码表。
+别名重复写行。工厂声明 codetable 并复用核心 loader，默认不生成额外编码；反斜杠预设共用一处构建时转换，缓存命中不读取码表。
 
 Bump the factory's version whenever mappings or build rules change. Update both
 README counts/examples and THIRD_PARTY.md as needed. Restart Neovim after factory
@@ -31,9 +32,9 @@ NVIM_LOG_FILE=/tmp/flash-any-latex.log nvim --clean -u minimal.lua sample.txt
 
 Press s, type alpha, select a label on α; repeat with Gamma and the mixed query
 alpha + beta to infty. The tests exercise every bare command using the C matcher, reject implicit
-backslash aliases, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
+backslash aliases by default, exercise all three presets, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
 literal input and real setup/background builds/cache reuse in fresh processes.
-按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、拒绝隐式反斜杠别名、README 转换器示例、
+按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、默认拒绝隐式反斜杠别名、三种预设、README 转换器示例、
 错误与不完整输入、大小写、字素边界、混输、全新进程中的真实 setup 与后台构建和缓存。
 
 Formatting and diagnostics / 格式与诊断：

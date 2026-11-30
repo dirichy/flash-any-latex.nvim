@@ -28,8 +28,9 @@ Conventions / 约定：
   names are identical to TeX commands / 不按 Unicode 字符名称猜测 TeX 变体。
 - Unicode glyph equivalents, without interpreting TeX layout, font style, macro
   expansion, package availability or mathematical meaning / 只匹配字符，不解释排版与宏。
-- Command names omit the backslash; every accepted spelling is explicit in the TSV.
-  No aliases are synthesized / 命令名不带反斜杠，所有编码在 TSV 中显式列出，不生成别名。
+- Command names omit the backslash in the TSV. The `required` and `optional`
+  backslash presets derive prefixed forms only during building / TSV 只存裸命令名，
+  required 和 optional 预设仅在构建时派生反斜杠形式。
 
 The demo workflow is adapted from flash-any.nvim's MIT-licensed source template;
 the package retains the same copyright notice in LICENSE.

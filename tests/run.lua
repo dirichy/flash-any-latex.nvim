@@ -76,6 +76,31 @@ for code, text in pairs(commands) do
 	assert(vim.tbl_contains(resolved.data[text], code))
 	assert(not vim.tbl_contains(resolved.data[text], "\\" .. code))
 end
+-- Presets must accept exactly the documented forms for every table entry.
+for _, preset in ipairs({ "none", "required", "optional" }) do
+	local path = temporary .. "/" .. preset .. ".bin"
+	require("flash-any.build").binary({ sources = { { name = "latex", backslash = preset } }, output = path })
+	local preset_book = require("flash-any.native").load(path)
+	for code, text in pairs(commands) do
+		local bare = #preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, code .. "!", nil)
+		local slash = #preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, "\\" .. code .. "!", nil)
+		assert(bare == (preset == "required" and 0 or 1), preset .. ": " .. code)
+		assert(slash == (preset == "none" and 0 or 1), preset .. ": \\" .. code)
+	end
+	if preset ~= "none" then
+		assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { "Γ⇒!" }, "\\gamma\\rightarrow!", nil, nil, true) == 1)
+		assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { "Γ⇒!" }, "\\gamma\\rightarrow!", nil, nil, false) == 0)
+		assert(
+			#preset_book
+					:new_state()
+					:scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, "\\alpha + \\beta \\to \\infty!", nil) == 1
+		)
+	end
+end
+for _, invalid in ipairs({ false, true, "", "both", 1, {} }) do
+	assert(not pcall(source.resolve, { { name = "latex", backslash = invalid } }), "invalid backslash option")
+end
+assert(not vim.tbl_contains(resolved.data["α"], "\\alpha"), "configured instances must not change default data")
 for _, insensitive in ipairs({ false, true }) do
 	assert(
 		#book:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "gamma!", nil, nil, insensitive) == (insensitive and 1 or 0)
@@ -128,12 +153,16 @@ vim.o.ignorecase, vim.o.smartcase = old_ignorecase, old_smartcase
 for _, name in ipairs({ "README.md", "README.zh-CN.md" }) do
 	local document = table.concat(vim.fn.readfile(root .. "/" .. name), "\n")
 	local conversion = assert(document:match("```lua\n(%-%- latex%-converter%.lua.-)\n```"))
-	local configuration
+	local configuration, preset_configuration
 	for block in document:gmatch("```lua\n(.-)\n```") do
+		if block:find('backslash = "optional"', 1, true) then
+			preset_configuration = block
+		end
 		if block:find('converter = vim.fn.stdpath("config")', 1, true) then
 			configuration = block
 		end
 	end
+	assert(preset_configuration, "missing named preset example")
 	local converter_path = temporary .. "/latex-converter.lua"
 	vim.fn.writefile(vim.split(conversion, "\n", { plain = true }), converter_path)
 	local captured
@@ -165,6 +194,13 @@ for _, name in ipairs({ "README.md", "README.zh-CN.md" }) do
 	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "α + Γ!" }, "\\alpha + \\Gamma!", nil) == 1)
 	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "\\gamma!", nil, nil, true) == 1)
 	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "alpha!", nil) == 0)
+	local preset_chunk = assert(loadstring(preset_configuration))
+	setfenv(preset_chunk, getfenv(chunk))
+	preset_chunk()
+	require("flash-any.build").binary({ sources = assert(captured).sources, output = output })
+	local optional = native.load(output)
+	assert(#optional:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "alpha!", nil) == 1)
+	assert(#optional:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "\\alpha!", nil) == 1)
 end
 -- Configured matcher overrides are owned by the core.
 assert(source.resolve({ { name = "latex", matcher = "prefix" } })[2].mode == "prefix")
