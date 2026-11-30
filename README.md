@@ -54,9 +54,11 @@ Press `s`, type a query, then choose a label. Keep the keyboard in English.
 | γ / Γ | `gamma` / `Gamma` |
 | ≤ / ≠ / ∅ | `leq` / `neq` / `emptyset` |
 | ∑ / ∫ / ∞ | `sum` / `int` / `infty` |
+| ℝ / ℒ / 𝐱 | `mathbb{R}` / `mathcal{L}` / `mathbf{x}` |
+| ½ | `frac{1}{2}` or `frac12` |
 | α + β → ∞ | `alpha + beta to infty` |
 
-239 symbols and 259 command names cover Greek letters and variants, arithmetic,
+660 symbols and 682 canonical command spellings cover Greek letters and variants, arithmetic,
 relations, sets, logic, arrows, large operators, calculus, delimiters and common
 letterlike symbols. See the [complete command table](lua/flash-any/tables/latex.tsv).
 Aliases include `le`/`leq`, `ne`/`neq`, `to`/`rightarrow`, and `emptyset`/`varnothing`.
@@ -87,12 +89,28 @@ Traditional LaTeX variants are distinguished: `epsilon` → ϵ, `varepsilon` →
 `phi` → ϕ and `varphi` → φ. Fonts may render these differently. `emptyset` and
 `varnothing` both match ∅ because Unicode does not encode their font difference.
 
-These are explicit symbol mappings, not a TeX parser. Macros with arguments such
-as `\frac{a}{b}`, `\sqrt{x}`, accents, arbitrary `\mathbb{R}`, spacing, and TeX
-layout are unsupported. `surd` matches √. Styled mathematical alphabets and
-unlisted symbols are outside this release. Unicode text remains available through
-literal matching. Matching does not cross lines or normalize Unicode, and an
-accented grapheme is consumed as a whole: `alpha` also matches `ά`.
+Fixed-argument commands map to one complete grapheme. The table includes:
+
+| Commands | Arguments |
+| --- | --- |
+| `mathbb`, `mathbf`, `mathsf`, `mathtt` | `A–Z`, `a–z`, `0–9` |
+| `mathcal`, `mathfrak`, `mathit` | `A–Z`, `a–z` |
+| `frac` | The 19 Unicode precomposed fractions, e.g. `frac{1}{2}` → ½ |
+
+By default you can keep or omit **all** braces: `mathbb{R}` / `mathbbR`,
+`frac{1}{2}` / `frac12`. Mixed forms such as `frac1{2}` are not accepted.
+Case options apply to command names and arguments; with `ignorecase smartcase`,
+`mathbb{R}` selects ℝ, while lowercase `mathbb{r}` can match both cases.
+
+These are explicit text mappings, without TeX rendering or arbitrary formula
+expansion. Multi-grapheme expressions such as `sqrt{x}` or `frac{a}{b}` are not
+entries; match their constituent characters. √ uses `surd`. Letter styles follow
+Unicode mathematical alphabet characters, including BMP gap fillers such as ℝ and
+ℎ. Actual glyphs depend on your font; this source does not check TeX package support.
+
+Text keys are complete graphemes, not restricted to one codepoint. Matching does
+not cross lines or normalize Unicode; combining marks are consumed with the whole
+grapheme, so `alpha` also matches `ά`.
 
 ## Configuration
 
@@ -117,6 +135,26 @@ The presets share the same TSV and apply only during dictionary building. All
 presets follow the same `ignorecase` / `smartcase` rules. They also combine with
 core matcher overrides; no source-specific combination restrictions apply.
 
+`braces` is a string option, defaulting to `"optional"`:
+
+| Value | Accepted fraction input |
+| --- | --- |
+| `"optional"` (default) | `frac{1}{2}` and `frac12` |
+| `"required"` | `frac{1}{2}` only |
+
+For strict braces, combine the settings in the same source declaration:
+
+```lua
+require("flash-any").setup({
+  sources = { { name = "latex", backslash = "optional", braces = "required" } },
+})
+```
+
+Braces are kept or removed together, so each TSV code has at most two brace forms.
+The independent backslash setting can double these forms. Argument-free commands
+such as `alpha` are unaffected by `braces`. All six option combinations use the
+same build-time converter; no runtime parser or core changes are needed.
+
 Core options remain available, for example
 `{ name = "latex", matcher = "prefix" }` allows command abbreviations, with more
 ambiguous matches. The default is `letter`; `full_code` gives strictly case-sensitive command names,
@@ -132,8 +170,8 @@ one input key, so `fa` includes commands beginning with a. Use `jump()` or
 ### Custom converter
 
 The presets cover ordinary backslash preferences. For custom transformations, use
-a file converter. This minimal example adds a backslash, equivalent to `"required"`;
-adapt it for your own rules. Save it as `latex-converter.lua` in your Neovim
+a file converter. This minimal example adds a backslash and keeps braces, equivalent
+to `backslash = "required", braces = "required"`; adapt it for your own rules. Save it as `latex-converter.lua` in your Neovim
 configuration directory (`vim.fn.stdpath("config")`):
 
 ```lua
@@ -171,5 +209,6 @@ This configuration accepts `\alpha` and `\Gamma`, with the same `ignorecase` /
 
 ## License
 
-Code and the independently maintained mapping table: [MIT](LICENSE).
+Code and original symbol mappings: [MIT](LICENSE). Unicode-derived parameter
+mappings retain the [Unicode License V3](licenses/Unicode-3.0.txt).
 [Provenance and mapping conventions](THIRD_PARTY.md).

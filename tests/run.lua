@@ -9,8 +9,10 @@ local resolved = source.resolve({ "latex" })[2]
 assert(resolved.mode == "letter")
 local commands, symbols, rows = {}, {}, {}
 for _, line in ipairs(vim.fn.readfile(root .. "/lua/flash-any/tables/latex.tsv")) do
-	local text, code = line:match("^([^\t]+)\t([A-Za-z]+)$")
+	local text, code = line:match("^([^\t]+)\t([^\t]+)$")
 	assert(text and code, "invalid row: " .. line)
+	local command, arguments = code:match("^([A-Za-z]+)(.*)$")
+	assert(command and arguments:gsub("{[A-Za-z0-9]+}", "") == "", "invalid command: " .. code)
 	assert(require("flash-any.grapheme").len(text) == 1, "expected one grapheme: " .. text)
 	assert(not rows[line], "duplicate row: " .. line)
 	assert(not commands[code] or commands[code] == text, "ambiguous command: " .. code)
@@ -57,6 +59,22 @@ local expected = {
 	cup = "∪",
 	lfloor = "⌊",
 	rceil = "⌉",
+	["mathbb{R}"] = "ℝ",
+	["mathbb{C}"] = "ℂ",
+	["mathbb{0}"] = "𝟘",
+	["mathcal{B}"] = "ℬ",
+	["mathcal{L}"] = "ℒ",
+	["mathcal{l}"] = "𝓁",
+	["mathcal{e}"] = "ℯ",
+	["mathfrak{I}"] = "ℑ",
+	["mathfrak{R}"] = "ℜ",
+	["mathit{h}"] = "ℎ",
+	["mathbf{x}"] = "𝐱",
+	["mathsf{A}"] = "𝖠",
+	["mathtt{9}"] = "𝟿",
+	["frac{1}{2}"] = "½",
+	["frac{1}{10}"] = "⅒",
+	["frac{0}{3}"] = "↉",
 }
 for code, text in pairs(expected) do
 	assert(commands[code] == text, code .. " mapping")
@@ -76,26 +94,43 @@ for code, text in pairs(commands) do
 	assert(vim.tbl_contains(resolved.data[text], code))
 	assert(not vim.tbl_contains(resolved.data[text], "\\" .. code))
 end
--- Presets must accept exactly the documented forms for every table entry.
-for _, preset in ipairs({ "none", "required", "optional" }) do
-	local path = temporary .. "/" .. preset .. ".bin"
-	require("flash-any.build").binary({ sources = { { name = "latex", backslash = preset } }, output = path })
-	local preset_book = require("flash-any.native").load(path)
-	for code, text in pairs(commands) do
-		local bare = #preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, code .. "!", nil)
-		local slash = #preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, "\\" .. code .. "!", nil)
-		assert(bare == (preset == "required" and 0 or 1), preset .. ": " .. code)
-		assert(slash == (preset == "none" and 0 or 1), preset .. ": \\" .. code)
+-- Test every canonical/compact form under all six option combinations.
+for _, braces in ipairs({ "optional", "required" }) do
+	for _, preset in ipairs({ "none", "required", "optional" }) do
+		local path = temporary .. "/" .. braces .. "-" .. preset .. ".bin"
+		require("flash-any.build").binary({
+			sources = { { name = "latex", backslash = preset, braces = braces } },
+			output = path,
+		})
+		local preset_book = require("flash-any.native").load(path)
+		for code, text in pairs(commands) do
+			local compact = code:gsub("[{}]", "")
+			for _, case in ipairs({
+				{ code, preset ~= "required" },
+				{ "\\" .. code, preset ~= "none" },
+				{ compact, preset ~= "required" and (braces == "optional" or compact == code) },
+				{ "\\" .. compact, preset ~= "none" and (braces == "optional" or compact == code) },
+			}) do
+				local found = #preset_book:new_state():scan(0, 0, 1, 1, 1, { text .. "!" }, case[1] .. "!", nil)
+				assert(found == (case[2] and 1 or 0), braces .. "/" .. preset .. ": " .. case[1])
+			end
+		end
+		for _, invalid in ipairs({ "frac1{2}", "frac{1}2", "frac{1}{2", "frac1}2" }) do
+			assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { "½!" }, invalid .. "!", nil) == 0, invalid)
+			assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { "½!" }, "\\" .. invalid .. "!", nil) == 0, invalid)
+		end
+		if preset ~= "none" then
+			assert(
+				#preset_book:new_state():scan(0, 0, 1, 1, 1, { "Γ⇒!" }, "\\gamma\\rightarrow!", nil, nil, true) == 1
+			)
+			assert(
+				#preset_book:new_state():scan(0, 0, 1, 1, 1, { "Γ⇒!" }, "\\gamma\\rightarrow!", nil, nil, false) == 0
+			)
+		end
 	end
-	if preset ~= "none" then
-		assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { "Γ⇒!" }, "\\gamma\\rightarrow!", nil, nil, true) == 1)
-		assert(#preset_book:new_state():scan(0, 0, 1, 1, 1, { "Γ⇒!" }, "\\gamma\\rightarrow!", nil, nil, false) == 0)
-		assert(
-			#preset_book
-					:new_state()
-					:scan(0, 0, 1, 1, 1, { "α + β → ∞!" }, "\\alpha + \\beta \\to \\infty!", nil) == 1
-		)
-	end
+end
+for _, invalid in ipairs({ false, true, "", "none", 1, {} }) do
+	assert(not pcall(source.resolve, { { name = "latex", braces = invalid } }), "invalid braces option")
 end
 for _, invalid in ipairs({ false, true, "", "both", 1, {} }) do
 	assert(not pcall(source.resolve, { { name = "latex", backslash = invalid } }), "invalid backslash option")
@@ -142,6 +177,9 @@ for _, case in ipairs({
 	{ false, false, "⇒!", "rightarrow!", 0 },
 	{ true, true, "Γ!", "\\gamma!", 0 },
 	{ true, true, "γ!", "\\Gamma!", 0 },
+	{ true, true, "ℝ!", "mathbb{r}!", 1 },
+	{ true, true, "𝕣!", "mathbb{R}!", 0 },
+	{ true, true, "ℝ!", "mathbbR!", 1 },
 }) do
 	vim.o.ignorecase, vim.o.smartcase = case[1], case[2]
 	query = case[4]
@@ -194,6 +232,8 @@ for _, name in ipairs({ "README.md", "README.zh-CN.md" }) do
 	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "α + Γ!" }, "\\alpha + \\Gamma!", nil) == 1)
 	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "Γ!" }, "\\gamma!", nil, nil, true) == 1)
 	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "alpha!", nil) == 0)
+	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "ℝ!" }, "\\mathbb{R}!", nil) == 1)
+	assert(#custom:new_state():scan(0, 0, 1, 1, 1, { "ℝ!" }, "\\mathbbR!", nil) == 0)
 	local preset_chunk = assert(loadstring(preset_configuration))
 	setfenv(preset_chunk, getfenv(chunk))
 	preset_chunk()
@@ -202,6 +242,11 @@ for _, name in ipairs({ "README.md", "README.zh-CN.md" }) do
 	assert(#optional:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "alpha!", nil) == 1)
 	assert(#optional:new_state():scan(0, 0, 1, 1, 1, { "α!" }, "\\alpha!", nil) == 1)
 end
+for _, pattern in ipairs({ "mathbb{R} + frac{1}{2}!", "mathbbR + frac12!", "ℝ + frac12!" }) do
+	assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ + ½!" }, pattern, nil) == 1, pattern)
+end
+-- Letter matching consumes combining suffixes together with the encoded symbol.
+assert(#book:new_state():scan(0, 0, 1, 1, 1, { "ℝ́!" }, "mathbbR!", nil) == 1)
 -- Configured matcher overrides are owned by the core.
 assert(source.resolve({ { name = "latex", matcher = "prefix" } })[2].mode == "prefix")
 -- Exercise real setup, the async worker, cache reuse and matching in fresh processes.

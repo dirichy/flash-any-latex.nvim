@@ -1,13 +1,14 @@
 # Maintenance / 维护
 
 The factory is `lua/flash-any/sources/latex.lua`; the complete command-name table is
-`lua/flash-any/tables/latex.tsv`. Each row is one symbol, a real Tab and one ASCII
-command name without a backslash. Multiple aliases repeat the symbol. The factory
+`lua/flash-any/tables/latex.tsv`. Each row is one complete grapheme, a real Tab and one ASCII
+command without a leading backslash; fixed arguments retain their braces. Multiple aliases repeat the symbol. The factory
 declares the codetable by default. The backslash presets reuse one build-time
-conversion with the core loader. Nothing
+conversion with the core loader. Optional braces produce the canonical and fully
+brace-free form only, never partial combinations. Nothing
 loads symbol data on a compiled-cache hit. No custom runtime matcher is needed.
-工厂和完整码表分别在上述文件；每行是符号、真实 Tab、不含反斜杠的 ASCII 命令名。
-别名重复写行。工厂声明 codetable 并复用核心 loader，默认不生成额外编码；反斜杠预设共用一处构建时转换，缓存命中不读取码表。
+工厂和完整码表分别在上述文件；每行是完整字素、真实 Tab、不含前导反斜杠的 ASCII 命令，固定参数保留花括号。
+别名重复写行。工厂声明 codetable 并复用核心 loader，默认不生成额外编码；括号和反斜杠预设共用一处构建时转换，只有完整括号与全部省略两种形式，缓存命中不读取码表。
 
 Bump the factory's version whenever mappings or build rules change. Update both
 README counts/examples and THIRD_PARTY.md as needed. Restart Neovim after factory
@@ -16,6 +17,24 @@ independent cache or duplicate mapping lists. Tests deliberately enforce unique
 command meanings and traditional epsilon/phi variants.
 修改映射或构建规则时递增工厂 version，同步两份 README 和来源说明。
 修改工厂后重启；只改 TSV 可调用 rebuild。不要另建缓存或复制映射表。
+
+## Generated parameters / 参数映射生成
+
+Download the exact UnicodeData version and verify the hash in THIRD_PARTY.md, then:
+先下载 THIRD_PARTY.md 指定版本的 UnicodeData 并核对哈希，再执行：
+
+```sh
+python3 scripts/update-parameters.py /path/to/UnicodeData.txt
+```
+
+Only generated parameter families are replaced; ordinary symbol rows remain.
+Keep every text key to one complete Unicode grapheme, including combining sequences.
+If a future upstream table has multi-grapheme outputs, leave them out and report
+representative commands/outputs for review before adding them. Recount both
+READMEs, bump the source version and verify all presets after updates.
+只替换生成的参数命令族，普通符号条目保留。每个文本键限一个完整 Unicode 字素，允许组合序列。
+后续上游表如出现多字素结果，先排除并列出典型命令与结果供审核，再决定是否加入。
+更新后同步两份 README 数量、递增 source 版本并验证所有预设。
 
 ## Local verification / 本地验证
 
@@ -32,9 +51,9 @@ NVIM_LOG_FILE=/tmp/flash-any-latex.log nvim --clean -u minimal.lua sample.txt
 
 Press s, type alpha, select a label on α; repeat with Gamma and the mixed query
 alpha + beta to infty. The tests exercise every bare command using the C matcher, reject implicit
-backslash aliases by default, exercise all three presets, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
+backslash aliases by default, exercise all six brace/backslash combinations, and verify the README converter example, incorrect/partial inputs, case behavior, grapheme boundaries, mixed
 literal input and real setup/background builds/cache reuse in fresh processes.
-按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、默认拒绝隐式反斜杠别名、三种预设、README 转换器示例、
+按 s 输入 alpha 并确认 α 落点，再测 Gamma 和混输。自动测试覆盖全部无反斜杠命令、默认拒绝隐式反斜杠别名、六种括号／反斜杠组合、README 转换器示例、
 错误与不完整输入、大小写、字素边界、混输、全新进程中的真实 setup 与后台构建和缓存。
 
 Formatting and diagnostics / 格式与诊断：

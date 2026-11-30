@@ -18,6 +18,18 @@ return {
 			checkpoints = { "G", "Gamma" },
 		},
 		{
+			title = "Optional braces: mathbbR → ℝ",
+			text = "ℝ",
+			pattern = "mathbbR",
+			checkpoints = { "mathbb", "mathbbR" },
+		},
+		{
+			title = "One grapheme: frac12 → ½",
+			text = "½",
+			pattern = "frac12",
+			checkpoints = { "frac", "frac12" },
+		},
+		{
 			title = "Mix commands with literal text",
 			text = "α + β → ∞",
 			pattern = "alpha + beta to infty",

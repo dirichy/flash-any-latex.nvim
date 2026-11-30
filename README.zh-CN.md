@@ -51,9 +51,11 @@ vim.keymap.set({ "n", "x", "o" }, "s", function() require("flash-any").jump() en
 | γ / Γ | `gamma` / `Gamma` |
 | ≤ / ≠ / ∅ | `leq` / `neq` / `emptyset` |
 | ∑ / ∫ / ∞ | `sum` / `int` / `infty` |
+| ℝ / ℒ / 𝐱 | `mathbb{R}` / `mathcal{L}` / `mathbf{x}` |
+| ½ | `frac{1}{2}` 或 `frac12` |
 | α + β → ∞ | `alpha + beta to infty` |
 
-收录 239 个符号、259 个命令名，覆盖希腊字母及变体、四则运算、关系、集合、逻辑、箭头、
+收录 660 个字素符号、682 条原始命令编码，覆盖希腊字母及变体、四则运算、关系、集合、逻辑、箭头、
 大型运算符、微积分、定界符和常见字母形符号，见[完整码表](lua/flash-any/tables/latex.tsv)。
 包含 `le`/`leq`、`ne`/`neq`、`to`/`rightarrow`、`emptyset`/`varnothing` 等别名。
 
@@ -80,10 +82,24 @@ vim.opt.smartcase = true
 采用传统 LaTeX 变体：`epsilon` → ϵ、`varepsilon` → ε、`phi` → ϕ、`varphi` → φ。
 实际字形由字体决定；`emptyset` 和 `varnothing` 都匹配 ∅，Unicode 不区分这两种字体造型。
 
-本 source 使用明确的符号映射，不解析 TeX：不支持 `\frac{a}{b}`、`\sqrt{x}`、重音、
-任意 `\mathbb{R}`、间距和公式排版命令；√ 使用 `surd`。暂不收录数学花体等风格化字母
-或码表外符号，仍可直接输入 Unicode 原文。匹配不跨行，不做 Unicode 归一化，
-组合重音随整个字素一起消耗，例如 `alpha` 也匹配 `ά`。
+带固定参数的命令对应一个完整字素，目前收录：
+
+| 命令 | 参数范围 |
+| --- | --- |
+| `mathbb`、`mathbf`、`mathsf`、`mathtt` | `A–Z`、`a–z`、`0–9` |
+| `mathcal`、`mathfrak`、`mathit` | `A–Z`、`a–z` |
+| `frac` | Unicode 的 19 个预组分数，例如 `frac{1}{2}` → ½ |
+
+默认可以保留或统一省略全部花括号：`mathbb{R}` / `mathbbR`、`frac{1}{2}` / `frac12`。
+不接受 `frac1{2}` 等混合形式。大小写选项也作用于参数；开启 `ignorecase smartcase` 后，
+`mathbb{R}` 精确匹配 ℝ，小写 `mathbb{r}` 则可匹配大小写两种形式。
+
+本 source 使用明确的文本映射，不执行 TeX 排版或通用公式展开。`sqrt{x}`、`frac{a}{b}`
+等多字素表达式不作为词条，按各自字符组合匹配；√ 使用 `surd`。字体命令对应 Unicode
+数学字母，包含 ℝ、ℎ 等位于基本多文种平面的补位字符。字形由字体决定，不检查 TeX 包支持情况。
+
+文本键以完整字素为界，不限制为一个码点。匹配不跨行、不做 Unicode 归一化，组合后缀随
+整个字素一起消耗，例如 `alpha` 也匹配 `ά`。
 
 ## 配置
 
@@ -107,6 +123,25 @@ require("flash-any").setup({
 三种预设共用同一 TSV，只在构建时转换，均遵循相同的 `ignorecase`／`smartcase` 规则。
 可与核心 matcher 覆盖组合，没有 source 专有的组合限制。
 
+`braces` 为字符串选项，默认 `"optional"`：
+
+| 值 | 可用于匹配分数的输入 |
+| --- | --- |
+| `"optional"`（默认） | `frac{1}{2}` 和 `frac12` |
+| `"required"` | 仅 `frac{1}{2}` |
+
+需要严格保留花括号时，在同一个 source 声明里组合设置：
+
+```lua
+require("flash-any").setup({
+  sources = { { name = "latex", backslash = "optional", braces = "required" } },
+})
+```
+
+花括号统一保留或省略，每条 TSV 编码最多生成两种括号形式；独立的反斜杠选项最多再翻倍。
+`alpha` 等无参数命令不受 `braces` 影响。六种选项组合复用同一处构建时 converter，
+不增加运行时解析器，也不修改核心。
+
 可使用核心选项，例如 `{ name = "latex", matcher = "prefix" }`
 允许缩写，但会增加歧义。默认是 `letter`；`full_code` 严格区分命令大小写，`initial` 接受首字母或完整命令，
 `prefix` 接受任意非空前缀。后两种模式也严格区分命令大小写。
@@ -119,7 +154,8 @@ require("flash-any").setup({
 ### 自定义 converter
 
 常见的反斜杠偏好直接用上述预设。需要其他转换规则时，可使用文件 converter。
-下面是添加反斜杠的最小例子，效果等同于 `"required"`；可按需修改。在 Neovim 配置目录
+下面是添加反斜杠、保留花括号的最小例子，效果等同于
+`backslash = "required", braces = "required"`；可按需修改。在 Neovim 配置目录
 （`vim.fn.stdpath("config")`）保存为 `latex-converter.lua`：
 
 ```lua
@@ -156,4 +192,5 @@ require("flash-any").setup({
 
 ## 许可
 
-代码及独立维护的映射表使用 [MIT](LICENSE)。[来源及映射约定](THIRD_PARTY.md)。
+代码及原有符号映射使用 [MIT](LICENSE)，Unicode 派生的参数映射保留
+[Unicode License V3](licenses/Unicode-3.0.txt)。[来源及映射约定](THIRD_PARTY.md)。
